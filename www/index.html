@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Squad AI Tag</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #07090d; color: #f8fafc; font-family: system-ui, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  #hud { position: fixed; inset: 0; z-index: 3; display: none; pointer-events: none; }
+  .squad { position: absolute; top: 12px; left: 12px; width: 175px; display: flex; flex-direction: column; gap: 6px; }
+  .card { background: rgba(15, 23, 42, 0.78); border-left: 3px solid #f59e0b; padding: 6px 8px; border-radius: 4px; font-size: 11px; }
+  .bar { height: 6px; background: rgba(255,255,255,0.18); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f59e0b); transition: width 0.12s; }
+  .meta { position: absolute; top: 12px; right: 12px; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.2); padding: 8px 10px; border-radius: 8px; font-size: 11px; text-align: right; line-height: 1.4; }
+  .crosshair { position: fixed; top: 50%; left: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); border: 1.5px solid rgba(255,255,255,0.85); border-radius: 50%; }
+  .crosshair::after { content: ''; position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: #ef4444; border-radius: 50%; transform: translate(-50%, -50%); }
+  .bottom { position: absolute; bottom: 18px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: auto; }
+  button { border: none; border-radius: 12px; color: #fff; font-weight: 700; cursor: pointer; }
+  .act { padding: 12px 14px; font-size: 12px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.25); }
+  #fireBtn { width: 86px; height: 86px; border-radius: 50%; background: #dc2626; font-size: 15px; box-shadow: 0 0 22px rgba(220,38,38,0.65); }
+  .ammo { position: absolute; bottom: 114px; right: 24px; background: rgba(0,0,0,0.65); padding: 5px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; }
+  #lobby { position: fixed; inset: 0; z-index: 10; background: #090d14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 24px; text-align: center; }
+  input { width: 240px; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #fff; text-align: center; text-transform: uppercase; }
+  .btn-main { width: 240px; padding: 13px; background: #ea580c; font-size: 14px; }
+  .btn-sub { width: 240px; padding: 12px; background: #1e293b; font-size: 13px; }
+  .status { font-size: 12px; color: #94a3b8; max-width: 280px; }
+  #dmgFlash { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle, transparent 45%, rgba(220,38,38,0.58) 100%); opacity: 0; transition: opacity 0.12s; }
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="overlay"></canvas>
+<div id="dmgFlash"></div>
+
+<div id="lobby">
+  <h2>SQUAD AI TAG</h2>
+  <p class="status">Camera AI person-box sense karega; GPS distance + Room Code se HP damage sync hoga.</p>
+  <input id="codeInput" maxlength="6" placeholder="ROOM CODE (E.G. RJK7)">
+  <button class="btn-main" id="hostBtn">HOST ROOM</button>
+  <button class="btn-sub" id="joinBtn">JOIN ROOM</button>
+  <button class="btn-sub" id="soloBtn">SOLO AI TEST</button>
+  <div class="status" id="statusTxt"></div>
+</div>
+
+<div id="hud">
+  <div class="squad">
+    <div class="card">YOU <span id="myHp">100</span><div class="bar"><div class="fill" id="myBar"></div></div></div>
+    <div class="card" style="border-left-color:#38bdf8;">SQUAD ENEMY <span id="enHp">100</span><div class="bar"><div class="fill" id="enBar"></div></div></div>
+  </div>
+  <div class="meta">
+    <div>AI: <span id="aiState">LOADING</span></div>
+    <div>GPS: <span id="gpsDist">-- m</span></div>
+  </div>
+  <div class="crosshair"></div>
+  <div class="ammo"><span id="ammoTxt">30</span> / 30</div>
+  <div class="bottom">
+    <div style="display:flex;gap:10px;">
+      <button class="act" id="scopeBtn">2X</button>
+      <button class="act" id="reloadBtn">RELOAD</button>
+    </div>
+    <button id="fireBtn">FIRE</button>
+  </div>
+</div>
+
+<script>
+const video = document.getElementById('cam');
+const canvas = document.getElementById('overlay');
+const ctx = canvas.getContext('2d');
+const statusTxt = document.getElementById('statusTxt');
+
+let w = 0, h = 0, model = null, persons = [], shots = [];
+let myHp = 100, enHp = 100, ammo = 30, zoomed = false, solo = false;
+let peer = null, conn = null, myCoords = null, enCoords = null;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = window.innerWidth; h = window.innerHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+function distMeters(a, b) {
+  if (!a || !b) return null;
+  const R = 6371000, toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+  const s = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;
+  return Math.round(2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s)));
+}
+
+function startGps() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(pos => {
+    myCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    conn?.send?.({ type: 'gps', coords: myCoords });
+    const d = distMeters(myCoords, enCoords);
+    document.getElementById('gpsDist').textContent = d !== null ? d + ' m' : 'SYNC...';
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
+}
+
+function updateHp(who, val) {
+  val = Math.max(0, Math.min(100, val));
+  if (who === 'me') {
+    myHp = val;
+    document.getElementById('myHp').textContent = val;
+    document.getElementById('myBar').style.width = val + '%';
+    const f = document.getElementById('dmgFlash');
+    f.style.opacity = '1'; setTimeout(() => f.style.opacity = '0', 140);
+    if (val === 0) { alert('KNOCKED OUT'); updateHp('me', 100); }
+  } else {
+    enHp = val;
+    document.getElementById('enHp').textContent = val;
+    document.getElementById('enBar').style.width = val + '%';
+    if (val === 0) { alert('ELIMINATED'); updateHp('en', 100); }
+  }
+}
+
+async function enterGame() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    video.srcObject = stream;
+  } catch (e) { statusTxt.textContent = 'Camera error: ' + e.message; }
+  startGps();
+  document.getElementById('lobby').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  cocoSsd.load({ base: 'lite_mobilenet_v2' }).then(m => {
+    model = m;
+    document.getElementById('aiState').textContent = 'ACTIVE';
+    detectLoop();
+  }).catch(() => { document.getElementById('aiState').textContent = 'OFFLINE'; });
+  requestAnimationFrame(drawLoop);
+}
+
+async function detectLoop() {
+  if (model && video.readyState >= 2) {
+    const preds = await model.detect(video);
+    persons = preds.filter(p => p.class === 'person' && p.score >= 0.48);
+  }
+  setTimeout(detectLoop, 180);
+}
+
+function bindConn(c) {
+  conn = c;
+  conn.on('open', () => { statusTxt.textContent = 'Squad connected'; enterGame(); });
+  conn.on('data', d => {
+    if (d.type === 'gps') {
+      enCoords = d.coords;
+      const dist = distMeters(myCoords, enCoords);
+      if (dist !== null) document.getElementById('gpsDist').textContent = dist + ' m';
+    }
+    if (d.type === 'hit') updateHp('me', myHp - d.dmg);
+  });
+}
+
+function initPeer(id, isHost) {
+  peer = new Peer(id);
+  peer.on('open', () => {
+    if (isHost) {
+      statusTxt.textContent = 'Hosting ' + id + ' — dost ko same code se JOIN karwao';
+      peer.on('connection', bindConn);
+    } else {
+      statusTxt.textContent = 'Connecting...';
+      bindConn(peer.connect(id));
+    }
+  });
+  peer.on('error', e => { statusTxt.textContent = 'Peer error: ' + e.type; });
+}
+
+document.getElementById('hostBtn').onclick = () => {
+  const code = (document.getElementById('codeInput').value.trim() || 'AR01').toUpperCase();
+  initPeer('SAI-' + code, true);
+};
+document.getElementById('joinBtn').onclick = () => {
+  const code = (document.getElementById('codeInput').value.trim() || 'AR01').toUpperCase();
+  initPeer('SAI-' + code + '-' + Math.floor(Math.random()*90+10), false);
+  setTimeout(() => { if (peer && !conn) bindConn(peer.connect('SAI-' + code)); }, 800);
+};
+document.getElementById('soloBtn').onclick = () => { solo = true; enterGame(); };
+
+document.getElementById('scopeBtn').onclick = () => {
+  zoomed = !zoomed;
+  video.style.transform = zoomed ? 'scale(1.85)' : 'scale(1)';
+  document.getElementById('scopeBtn').textContent = zoomed ? '1X' : '2X';
+};
+document.getElementById('reloadBtn').onclick = () => { ammo = 30; document.getElementById('ammoTxt').textContent = ammo; };
+
+document.getElementById('fireBtn').onclick = () => {
+  if (ammo <= 0) return;
+  ammo--; document.getElementById('ammoTxt').textContent = ammo;
+  if (navigator.vibrate) navigator.vibrate(25);
+  shots.push({ x1: w * 0.5, y1: h - 30, x2: w * 0.5, y2: h * 0.5, life: 6 });
+
+  const scaleX = w / (video.videoWidth || w);
+  const scaleY = h / (video.videoHeight || h);
+  const locked = persons.some(p => {
+    const [x, y, bw, bh] = p.bbox;
+    const rx = x * scaleX, ry = y * scaleY, rw = bw * scaleX, rh = bh * scaleY;
+    return w * 0.5 >= rx && w * 0.5 <= rx + rw && h * 0.5 >= ry && h * 0.5 <= ry + rh;
+  });
+
+  if (locked) {
+    if (solo) updateHp('en', enHp - 20);
+    else conn?.send?.({ type: 'hit', dmg: 20 });
+  }
+};
+
+function drawLoop() {
+  ctx.clearRect(0, 0, w, h);
+  const scaleX = w / (video.videoWidth || w);
+  const scaleY = h / (video.videoHeight || h);
+
+  persons.forEach(p => {
+    const [x, y, bw, bh] = p.bbox;
+    const rx = x * scaleX, ry = y * scaleY, rw = bw * scaleX, rh = bh * scaleY;
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = '#22c55e';
+    ctx.font = 'bold 12px system-ui';
+    ctx.fillText('TARGET ' + Math.round(p.score * 100) + '%', rx + 4, Math.max(16, ry - 6));
+  });
+
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    if (--s.life <= 0) shots.splice(i, 1);
+  }
+  requestAnimationFrame(drawLoop);
+}
+</script>
+</body>
+</html>
