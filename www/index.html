@@ -9,38 +9,56 @@
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #07090d; color: #f8fafc; font-family: system-ui, sans-serif; }
-  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: transform 0.16s ease; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
   #hud { position: fixed; inset: 0; z-index: 3; display: none; pointer-events: none; }
-  .squad { position: absolute; top: 12px; left: 12px; width: 175px; display: flex; flex-direction: column; gap: 6px; }
-  .card { background: rgba(15, 23, 42, 0.78); border-left: 3px solid #f59e0b; padding: 6px 8px; border-radius: 4px; font-size: 11px; }
-  .bar { height: 6px; background: rgba(255,255,255,0.18); border-radius: 3px; overflow: hidden; margin-top: 4px; }
-  .fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f59e0b); transition: width 0.12s; }
-  .meta { position: absolute; top: 12px; right: 12px; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.2); padding: 8px 10px; border-radius: 8px; font-size: 11px; text-align: right; line-height: 1.4; }
-  .crosshair { position: fixed; top: 50%; left: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); border: 1.5px solid rgba(255,255,255,0.85); border-radius: 50%; }
-  .crosshair::after { content: ''; position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: #ef4444; border-radius: 50%; transform: translate(-50%, -50%); }
-  .bottom { position: absolute; bottom: 18px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: auto; }
-  button { border: none; border-radius: 12px; color: #fff; font-weight: 700; cursor: pointer; }
-  .act { padding: 12px 14px; font-size: 12px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.25); }
-  #fireBtn { width: 86px; height: 86px; border-radius: 50%; background: #dc2626; font-size: 15px; box-shadow: 0 0 22px rgba(220,38,38,0.65); }
-  .ammo { position: absolute; bottom: 114px; right: 24px; background: rgba(0,0,0,0.65); padding: 5px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; }
-  #lobby { position: fixed; inset: 0; z-index: 10; background: #090d14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 24px; text-align: center; }
-  input { width: 240px; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #fff; text-align: center; text-transform: uppercase; }
-  .btn-main { width: 240px; padding: 13px; background: #ea580c; font-size: 14px; }
-  .btn-sub { width: 240px; padding: 12px; background: #1e293b; font-size: 13px; }
-  .status { font-size: 12px; color: #94a3b8; max-width: 280px; }
-  #dmgFlash { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle, transparent 45%, rgba(220,38,38,0.58) 100%); opacity: 0; transition: opacity 0.12s; }
+  .squad { position: absolute; top: 12px; left: 12px; width: 192px; display: flex; flex-direction: column; gap: 7px; }
+  .card { background: linear-gradient(135deg, rgba(15,23,42,0.86), rgba(30,41,59,0.72)); border: 1px solid rgba(56,189,248,0.35); border-left: 4px solid #f97316; padding: 7px 10px; border-radius: 10px; font-size: 11px; backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+  .card.ally { border-left-color: #22c55e; }
+  .bar { height: 7px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+  .fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316, #facc15); transition: width 0.14s ease; }
+  .fill.ally { background: linear-gradient(90deg, #16a34a, #4ade80); }
+  .meta { position: absolute; top: 12px; right: 12px; background: rgba(15,23,42,0.84); border: 1px solid rgba(251,146,60,0.45); padding: 8px 12px; border-radius: 12px; font-size: 11px; text-align: right; line-height: 1.5; backdrop-filter: blur(6px); }
+  .weapon-tag { color: #facc15; font-weight: 800; letter-spacing: 0.4px; }
+  .crosshair { position: fixed; top: 50%; left: 50%; width: 76px; height: 76px; transform: translate(-50%, -50%); border: 2px solid rgba(250,204,21,0.9); border-radius: 50%; box-shadow: 0 0 18px rgba(250,204,21,0.35); }
+  .crosshair::before, .crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); }
+  .crosshair::before { width: 14px; height: 2px; top: 50%; left: -18px; transform: translateY(-50%); box-shadow: 98px 0 0 rgba(255,255,255,0.85); }
+  .crosshair::after { width: 2px; height: 14px; left: 50%; top: -18px; transform: translateX(-50%); box-shadow: 0 98px 0 rgba(255,255,255,0.85); }
+  #hitMarker { position: fixed; top: 50%; left: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%) scale(0.7); opacity: 0; transition: all 0.12s ease; pointer-events: none; }
+  #hitMarker::before, #hitMarker::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 3px; background: #ef4444; border-radius: 2px; }
+  #hitMarker::before { transform: rotate(45deg); }
+  #hitMarker::after { transform: rotate(-45deg); }
+  .bottom { position: absolute; bottom: 18px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: auto; }
+  button { border: none; border-radius: 14px; color: #fff; font-weight: 800; cursor: pointer; letter-spacing: 0.4px; }
+  .act { padding: 12px 13px; font-size: 11px; background: rgba(15,23,42,0.88); border: 1px solid rgba(148,163,184,0.35); box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+  .act.med { border-color: #22c55e; color: #86efac; }
+  .act.drop { border-color: #facc15; color: #fde047; display: none; }
+  #fireBtn { width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff5a36, #b91c1c); font-size: 16px; box-shadow: 0 0 28px rgba(239,68,68,0.75); border: 2px solid rgba(254,202,202,0.5); }
+  #fireBtn:active { transform: scale(0.92); }
+  .ammo { position: absolute; bottom: 122px; right: 20px; background: rgba(2,6,23,0.82); border: 1px solid rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+  #feed { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(2,6,23,0.85); border: 1px solid rgba(250,204,21,0.5); padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap; }
+  #lobby { position: fixed; inset: 0; z-index: 10; background: radial-gradient(circle at top, #1e293b, #050811 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 24px; text-align: center; }
+  input { width: 250px; padding: 12px; border-radius: 12px; border: 1px solid #475569; background: #0f172a; color: #fff; text-align: center; text-transform: uppercase; font-weight: 700; }
+  .btn-main { width: 250px; padding: 13px; background: linear-gradient(90deg, #ea580c, #f59e0b); font-size: 14px; }
+  .btn-sub { width: 250px; padding: 12px; background: #1e293b; border: 1px solid #334155; font-size: 13px; }
+  .status { font-size: 12px; color: #94a3b8; max-width: 300px; }
+  #dmgFlash { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle, transparent 40%, rgba(220,38,38,0.65) 100%); opacity: 0; transition: opacity 0.14s; }
+  #muzzleFlash { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle at 75% 78%, rgba(254,240,138,0.45), rgba(249,115,22,0.18) 28%, transparent 60%); opacity: 0; transition: opacity 0.08s; }
 </style>
 </head>
 <body>
 <video id="cam" autoplay playsinline muted></video>
 <canvas id="overlay"></canvas>
 <div id="dmgFlash"></div>
+<div id="muzzleFlash"></div>
+<div id="hitMarker"></div>
+<div id="feed"></div>
 
 <div id="lobby">
-  <h2>SQUAD AI TAG</h2>
-  <p class="status">Camera AI person-box sense karega; GPS distance + Room Code se HP damage sync hoga.</p>
+  <h2 style="font-size:26px;letter-spacing:1px;">SQUAD AI TAG</h2>
+  <p class="status">Squad tag se dost safe rahenge. Air Drop se AWM/GROZA looto, Medkit se HP bachao.</p>
+  <input id="squadInput" maxlength="12" placeholder="YOUR SQUAD TAG (E.G. ALPHA)">
   <input id="codeInput" maxlength="6" placeholder="ROOM CODE (E.G. RJK7)">
   <button class="btn-main" id="hostBtn">HOST ROOM</button>
   <button class="btn-sub" id="joinBtn">JOIN ROOM</button>
@@ -50,19 +68,23 @@
 
 <div id="hud">
   <div class="squad">
-    <div class="card">YOU <span id="myHp">100</span><div class="bar"><div class="fill" id="myBar"></div></div></div>
-    <div class="card" style="border-left-color:#38bdf8;">SQUAD ENEMY <span id="enHp">100</span><div class="bar"><div class="fill" id="enBar"></div></div></div>
+    <div class="card ally">SQUAD YOU <span id="myHp">100</span><div class="bar"><div class="fill ally" id="myBar"></div></div></div>
+    <div class="card">RIVAL <span id="enHp">100</span><div class="bar"><div class="fill" id="enBar"></div></div></div>
   </div>
   <div class="meta">
-    <div>AI: <span id="aiState">LOADING</span></div>
+    <div class="weapon-tag" id="gunTxt">AK-47 (12 DMG)</div>
+    <div>AI: <span id="aiState">SCANNING</span></div>
     <div>GPS: <span id="gpsDist">-- m</span></div>
   </div>
   <div class="crosshair"></div>
-  <div class="ammo"><span id="ammoTxt">30</span> / 30</div>
+  <div id="hitMarker"></div>
+  <div class="ammo"><span id="ammoTxt">30</span> / <span id="magMax">30</span></div>
   <div class="bottom">
-    <div style="display:flex;gap:10px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;max-width:72%;">
       <button class="act" id="scopeBtn">2X</button>
       <button class="act" id="reloadBtn">RELOAD</button>
+      <button class="act med" id="medBtn">MEDKIT (2)</button>
+      <button class="act drop" id="dropBtn">CLAIM DROP</button>
     </div>
     <button id="fireBtn">FIRE</button>
   </div>
@@ -74,9 +96,21 @@ const canvas = document.getElementById('overlay');
 const ctx = canvas.getContext('2d');
 const statusTxt = document.getElementById('statusTxt');
 
-let w = 0, h = 0, model = null, persons = [], shots = [];
-let myHp = 100, enHp = 100, ammo = 30, zoomed = false, solo = false;
+let w = 0, h = 0, model = null, persons = [], shots = [], sparks = [];
+let myHp = 100, enHp = 100, medkits = 2, medCd = 0;
+let gun = { name: 'AK-47', dmg: 12, mag: 30, recoil: 10 };
+let ammo = 30, zoomed = false, solo = false, shake = 0;
+let mySquad = 'ALPHA', enSquad = '';
 let peer = null, conn = null, myCoords = null, enCoords = null;
+let airDrop = null, dropTimer = null;
+
+function notify(msg) {
+  const el = document.getElementById('feed');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(notify._t);
+  notify._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -98,7 +132,7 @@ function startGps() {
   if (!navigator.geolocation) return;
   navigator.geolocation.watchPosition(pos => {
     myCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-    conn?.send?.({ type: 'gps', coords: myCoords });
+    conn?.send?.({ type: 'gps', coords: myCoords, squad: mySquad });
     const d = distMeters(myCoords, enCoords);
     document.getElementById('gpsDist').textContent = d !== null ? d + ' m' : 'SYNC...';
   }, () => {}, { enableHighAccuracy: true, maximumAge: 1000 });
@@ -111,14 +145,45 @@ function updateHp(who, val) {
     document.getElementById('myHp').textContent = val;
     document.getElementById('myBar').style.width = val + '%';
     const f = document.getElementById('dmgFlash');
-    f.style.opacity = '1'; setTimeout(() => f.style.opacity = '0', 140);
-    if (val === 0) { alert('KNOCKED OUT'); updateHp('me', 100); }
+    f.style.opacity = '1'; setTimeout(() => f.style.opacity = '0', 150);
+    if (val === 0) { notify('KNOCKED OUT — RESPAWNED'); updateHp('me', 100); medkits = 2; updateMedUi(); }
   } else {
     enHp = val;
     document.getElementById('enHp').textContent = val;
     document.getElementById('enBar').style.width = val + '%';
-    if (val === 0) { alert('ELIMINATED'); updateHp('en', 100); }
+    if (val === 0) { notify('RIVAL ELIMINATED!'); updateHp('en', 100); }
   }
+}
+
+function updateMedUi() {
+  const b = document.getElementById('medBtn');
+  b.textContent = medCd > 0 ? `MED (${medCd}s)` : `MEDKIT (${medkits})`;
+  b.disabled = medkits <= 0 || medCd > 0 || myHp >= 100;
+}
+
+function equipGun(newGun) {
+  gun = newGun;
+  ammo = gun.mag;
+  document.getElementById('gunTxt').textContent = `${gun.name} (${gun.dmg} DMG)`;
+  document.getElementById('magMax').textContent = gun.mag;
+  document.getElementById('ammoTxt').textContent = ammo;
+  notify(`AIR DROP GUN: ${gun.name}!`);
+}
+
+function spawnAirDrop(id = 'DROP-' + Math.floor(Math.random() * 900 + 100), gunType = null) {
+  const chosen = gunType || (Math.random() > 0.5
+    ? { name: 'AWM', dmg: 38, mag: 8, recoil: 18 }
+    : { name: 'GROZA', dmg: 22, mag: 35, recoil: 12 });
+  airDrop = {
+    id,
+    x: w * (0.22 + Math.random() * 0.56),
+    y: h * (0.24 + Math.random() * 0.44),
+    claimed: false,
+    gun: chosen
+  };
+  document.getElementById('dropBtn').style.display = 'inline-block';
+  notify(`AIR DROP GIRA: ${chosen.name} — PEHLE LOOTO!`);
+  conn?.send?.({ type: 'drop_spawn', drop: airDrop });
 }
 
 async function enterGame() {
@@ -129,32 +194,51 @@ async function enterGame() {
   startGps();
   document.getElementById('lobby').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
+  updateMedUi();
   cocoSsd.load({ base: 'lite_mobilenet_v2' }).then(m => {
     model = m;
-    document.getElementById('aiState').textContent = 'ACTIVE';
+    document.getElementById('aiState').textContent = 'FAST LOCK';
     detectLoop();
   }).catch(() => { document.getElementById('aiState').textContent = 'OFFLINE'; });
+  dropTimer = setInterval(() => { if (!airDrop || airDrop.claimed) spawnAirDrop(); }, 22000);
+  setTimeout(() => spawnAirDrop(), 6000);
   requestAnimationFrame(drawLoop);
 }
 
 async function detectLoop() {
   if (model && video.readyState >= 2) {
-    const preds = await model.detect(video);
-    persons = preds.filter(p => p.class === 'person' && p.score >= 0.48);
+    const preds = await model.detect(video, 6, 0.32);
+    persons = preds.filter(p => p.class === 'person' && p.score >= 0.32);
   }
-  setTimeout(detectLoop, 180);
+  setTimeout(detectLoop, 95);
 }
 
 function bindConn(c) {
   conn = c;
-  conn.on('open', () => { statusTxt.textContent = 'Squad connected'; enterGame(); });
+  conn.on('open', () => {
+    conn.send({ type: 'hello', squad: mySquad });
+    notify('Squad connected');
+    enterGame();
+  });
   conn.on('data', d => {
+    if (d.type === 'hello') enSquad = (d.squad || '').toUpperCase();
     if (d.type === 'gps') {
       enCoords = d.coords;
+      if (d.squad) enSquad = d.squad.toUpperCase();
       const dist = distMeters(myCoords, enCoords);
       if (dist !== null) document.getElementById('gpsDist').textContent = dist + ' m';
     }
     if (d.type === 'hit') updateHp('me', myHp - d.dmg);
+    if (d.type === 'drop_spawn' && (!airDrop || airDrop.claimed)) {
+      airDrop = d.drop;
+      document.getElementById('dropBtn').style.display = 'inline-block';
+      notify(`AIR DROP GIRA: ${airDrop.gun.name}!`);
+    }
+    if (d.type === 'drop_claimed' && airDrop && airDrop.id === d.id) {
+      airDrop.claimed = true;
+      document.getElementById('dropBtn').style.display = 'none';
+      notify('Dost ne Air Drop pehle loot liya!');
+    }
   });
 }
 
@@ -162,7 +246,7 @@ function initPeer(id, isHost) {
   peer = new Peer(id);
   peer.on('open', () => {
     if (isHost) {
-      statusTxt.textContent = 'Hosting ' + id + ' — dost ko same code se JOIN karwao';
+      statusTxt.textContent = `Hosting ${id} (${mySquad}) — dost ko same room code se JOIN karwao`;
       peer.on('connection', bindConn);
     } else {
       statusTxt.textContent = 'Connecting...';
@@ -173,66 +257,151 @@ function initPeer(id, isHost) {
 }
 
 document.getElementById('hostBtn').onclick = () => {
+  mySquad = (document.getElementById('squadInput').value.trim() || 'ALPHA').toUpperCase();
   const code = (document.getElementById('codeInput').value.trim() || 'AR01').toUpperCase();
   initPeer('SAI-' + code, true);
 };
 document.getElementById('joinBtn').onclick = () => {
+  mySquad = (document.getElementById('squadInput').value.trim() || 'ALPHA').toUpperCase();
   const code = (document.getElementById('codeInput').value.trim() || 'AR01').toUpperCase();
   initPeer('SAI-' + code + '-' + Math.floor(Math.random()*90+10), false);
   setTimeout(() => { if (peer && !conn) bindConn(peer.connect('SAI-' + code)); }, 800);
 };
-document.getElementById('soloBtn').onclick = () => { solo = true; enterGame(); };
+document.getElementById('soloBtn').onclick = () => {
+  mySquad = (document.getElementById('squadInput').value.trim() || 'ALPHA').toUpperCase();
+  solo = true; enterGame();
+};
 
 document.getElementById('scopeBtn').onclick = () => {
   zoomed = !zoomed;
   video.style.transform = zoomed ? 'scale(1.85)' : 'scale(1)';
   document.getElementById('scopeBtn').textContent = zoomed ? '1X' : '2X';
 };
-document.getElementById('reloadBtn').onclick = () => { ammo = 30; document.getElementById('ammoTxt').textContent = ammo; };
+document.getElementById('reloadBtn').onclick = () => {
+  ammo = gun.mag; document.getElementById('ammoTxt').textContent = ammo; notify('RELOADED');
+};
+document.getElementById('medBtn').onclick = () => {
+  if (medkits <= 0 || medCd > 0 || myHp >= 100) return;
+  medkits--;
+  updateHp('me', myHp + 35);
+  medCd = 8;
+  updateMedUi();
+  notify('MEDKIT USED (+35 HP)');
+  const iv = setInterval(() => {
+    medCd--;
+    updateMedUi();
+    if (medCd <= 0) clearInterval(iv);
+  }, 1000);
+};
+document.getElementById('dropBtn').onclick = () => {
+  if (!airDrop || airDrop.claimed) return;
+  airDrop.claimed = true;
+  document.getElementById('dropBtn').style.display = 'none';
+  equipGun(airDrop.gun);
+  conn?.send?.({ type: 'drop_claimed', id: airDrop.id });
+};
+
+function isSameSquad() {
+  return !solo && enSquad && mySquad === enSquad;
+}
 
 document.getElementById('fireBtn').onclick = () => {
-  if (ammo <= 0) return;
+  if (ammo <= 0) { notify('RELOAD KARO!'); return; }
   ammo--; document.getElementById('ammoTxt').textContent = ammo;
-  if (navigator.vibrate) navigator.vibrate(25);
-  shots.push({ x1: w * 0.5, y1: h - 30, x2: w * 0.5, y2: h * 0.5, life: 6 });
+  if (navigator.vibrate) navigator.vibrate(35);
+
+  const mf = document.getElementById('muzzleFlash');
+  mf.style.opacity = '1'; setTimeout(() => mf.style.opacity = '0', 75);
+  shake = gun.recoil;
+
+  const aimX = w * 0.5, aimY = h * 0.5;
+  shots.push({ x1: w * 0.78, y1: h - 42, x2: aimX, y2: aimY, life: 8, color: gun.name === 'AWM' ? '#38bdf8' : '#facc15' });
 
   const scaleX = w / (video.videoWidth || w);
   const scaleY = h / (video.videoHeight || h);
+  const pad = 55; // forgiving aim assist for handheld movement
+
   const locked = persons.some(p => {
     const [x, y, bw, bh] = p.bbox;
-    const rx = x * scaleX, ry = y * scaleY, rw = bw * scaleX, rh = bh * scaleY;
-    return w * 0.5 >= rx && w * 0.5 <= rx + rw && h * 0.5 >= ry && h * 0.5 <= ry + rh;
+    const rx = x * scaleX - pad, ry = y * scaleY - pad, rw = bw * scaleX + pad * 2, rh = bh * scaleY + pad * 2;
+    return aimX >= rx && aimX <= rx + rw && aimY >= ry && aimY <= ry + rh;
   });
 
   if (locked) {
-    if (solo) updateHp('en', enHp - 20);
-    else conn?.send?.({ type: 'hit', dmg: 20 });
+    if (isSameSquad()) {
+      notify('SQUAD FRIENDLY FIRE BLOCKED');
+      return;
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
+      sparks.push({ x: aimX, y: aimY, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 14 });
+    }
+    const hm = document.getElementById('hitMarker');
+    hm.style.opacity = '1'; hm.style.transform = 'translate(-50%,-50%) scale(1.25)';
+    setTimeout(() => { hm.style.opacity = '0'; hm.style.transform = 'translate(-50%,-50%) scale(0.7)'; }, 140);
+
+    if (solo) updateHp('en', enHp - gun.dmg);
+    else conn?.send?.({ type: 'hit', dmg: gun.dmg });
   }
 };
 
 function drawLoop() {
   ctx.clearRect(0, 0, w, h);
+  const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  shake = Math.max(0, shake - 1.4);
+
+  ctx.save();
+  ctx.translate(sx, sy);
+
   const scaleX = w / (video.videoWidth || w);
   const scaleY = h / (video.videoHeight || h);
 
   persons.forEach(p => {
     const [x, y, bw, bh] = p.bbox;
     const rx = x * scaleX, ry = y * scaleY, rw = bw * scaleX, rh = bh * scaleY;
-    ctx.strokeStyle = '#22c55e';
-    ctx.lineWidth = 2.5;
+    const friendly = isSameSquad();
+    ctx.strokeStyle = friendly ? '#22c55e' : '#ef4444';
+    ctx.lineWidth = 3;
     ctx.strokeRect(rx, ry, rw, rh);
-    ctx.fillStyle = '#22c55e';
-    ctx.font = 'bold 12px system-ui';
-    ctx.fillText('TARGET ' + Math.round(p.score * 100) + '%', rx + 4, Math.max(16, ry - 6));
+    ctx.fillStyle = friendly ? 'rgba(34,197,94,0.88)' : 'rgba(239,68,68,0.88)';
+    ctx.fillRect(rx, Math.max(4, ry - 22), 130, 20);
+    ctx.fillStyle = '#050811';
+    ctx.font = 'bold 11px system-ui';
+    ctx.fillText(friendly ? `SQUAD ${mySquad}` : `HOSTILE ${Math.round(p.score*100)}%`, rx + 6, Math.max(18, ry - 8));
   });
 
-  for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i];
+  if (airDrop && !airDrop.claimed) {
+    const pulse = 14 + Math.sin(Date.now() / 140) * 6;
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
-    if (--s.life <= 0) shots.splice(i, 1);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(airDrop.x, airDrop.y, pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(250,204,21,0.92)';
+    ctx.fillRect(airDrop.x - 56, airDrop.y - 34, 112, 22);
+    ctx.fillStyle = '#050811';
+    ctx.font = 'bold 11px system-ui';
+    ctx.fillText(`DROP: ${airDrop.gun.name}`, airDrop.x - 48, airDrop.y - 19);
   }
+
+  shots.forEach(s => {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    s.life--;
+  });
+  shots = shots.filter(s => s.life > 0);
+
+  sparks.forEach(sp => {
+    sp.x += sp.vx; sp.y += sp.vy; sp.life--;
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(sp.x, sp.y, 4, 4);
+  });
+  sparks = sparks.filter(sp => sp.life > 0);
+
+  ctx.restore();
   requestAnimationFrame(drawLoop);
 }
 </script>
